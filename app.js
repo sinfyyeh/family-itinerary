@@ -147,6 +147,9 @@ async function enterTrip() {
   $('trip').hidden = false;
   $('topbar').hidden = false;
   $('who').textContent = profileName(profile);
+  const whoAv = (window.AVATARS || {})[profile];
+  $('whoAvatar').hidden = !whoAv;
+  if (whoAv) $('whoAvatar').src = whoAv;
   $('copyRecapText').hidden = profile !== 'sinfy';
   const today = new Date().toLocaleDateString('en-CA');
   const idx = DATA.days.findIndex(d => d.date === today);
