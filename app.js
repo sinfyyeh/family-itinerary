@@ -214,7 +214,7 @@ function freeCard(day) {
   card.className = 'stop free';
   card.innerHTML = `
     <div class="stopHead"><div><div class="stopTitle">自由發揮</div></div></div>
-    <p class="stopDesc">今天想記什麼、想放什麼照片或影片，都放這裡。</p>
+    <p class="stopDesc">行程有調整、臨時想去的地方，或想記的、想放的照片影片，都寫在這裡。</p>
     <div class="noteBox"><textarea placeholder="自由寫…" aria-label="自由發揮"></textarea></div>
     <div class="photoRow">
       <label class="uploadBtn">＋ 上傳照片/影片
