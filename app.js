@@ -130,7 +130,8 @@ function renderPicker() {
     const b = document.createElement('button');
     b.className = 'profile';
     b.type = 'button';
-    b.innerHTML = `<span class="avatar">${escapeHtml(p.name[0] || '?')}</span><span>${escapeHtml(p.name)}</span>`;
+    const av = (window.AVATARS || {})[p.id];
+    b.innerHTML = (av ? `<img class="avatar" src="${av}" alt="">` : `<span class="avatar">${escapeHtml(p.name[0] || '?')}</span>`) + `<span>${escapeHtml(p.name)}</span>`;
     b.onclick = async () => {
       profile = p.id;
       localStorage.setItem('sydney-profile', profile);
