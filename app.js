@@ -206,6 +206,7 @@ async function renderDay() {
     `<span class="chip">${day.stops.length} 個行程點</span>` +
     `<span class="chip" id="weatherChip">天氣載入中…</span>`;
   loadWeather(day);
+  loadRecapDownloads(day);
 
   photos = [];
   try {
@@ -583,4 +584,21 @@ async function loadWeather(day) {
   } catch (_) {
     chip.textContent = `${place[0]}天氣：暫時查不到`;
   }
+}
+
+async function loadRecapDownloads(day) {
+  const box = $('recapDownloads');
+  box.innerHTML = '';
+  try {
+    const r = await api('listRecapVideos', { date: day.date });
+    (r.videos || []).forEach((v, i) => {
+      const a = document.createElement('a');
+      a.className = 'recap-download';
+      a.href = v.downloadUrl;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = `下載當日影片${r.videos.length > 1 ? ' ' + (i + 1) : ''}`;
+      box.appendChild(a);
+    });
+  } catch (_) {}
 }
