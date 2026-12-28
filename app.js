@@ -203,7 +203,74 @@ async function renderDay() {
   const box = $('stops');
   box.innerHTML = '';
   for (const stop of day.stops) box.appendChild(stopCard(day, stop));
+  box.appendChild(freeCard(day));
   updateProgress();
+}
+
+function freeCard(day) {
+  const stop = { id: `free-${day.date}`, title: '自由發揮' };
+  const rec = myRecord(stop.id);
+  const card = document.createElement('article');
+  card.className = 'stop free';
+  card.innerHTML = `
+    <div class="stopHead"><div><div class="stopTitle">自由發揮</div></div></div>
+    <p class="stopDesc">今天想記什麼、想放什麼照片或影片，都放這裡。</p>
+    <div class="noteBox"><textarea placeholder="自由寫…" aria-label="自由發揮"></textarea></div>
+    <div class="photoRow">
+      <label class="uploadBtn">＋ 上傳照片/影片
+        <input type="file" accept="image/*,video/*" multiple hidden>
+      </label>
+      <span class="photoCount"></span>
+    </div>
+    <div class="photoList"></div>`;
+  const textarea = card.querySelector('textarea');
+  textarea.value = rec.note || '';
+  let noteTimer = null;
+  textarea.oninput = () => {
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => saveRecord(stop.id, { note: textarea.value }), 700);
+  };
+  const countEl = card.querySelector('.photoCount');
+  const listEl = card.querySelector('.photoList');
+  const renderPhotos = () => {
+    const mine = photosFor(day, stop);
+    countEl.textContent = mine.length ? `已上傳 ${mine.length} 個` : '';
+    listEl.innerHTML = '';
+    mine.forEach((photo, index) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'photoChip';
+      b.textContent = `${isVideo(photo) ? '影片' : '照片'} ${index + 1}`;
+      b.title = photo.name;
+      b.onclick = () => openViewer(photo);
+      listEl.appendChild(b);
+    });
+  };
+  renderPhotos();
+  card.querySelector('input[type=file]').onchange = async ev => {
+    const files = [...ev.target.files];
+    ev.target.value = '';
+    if (!files.length) return;
+    let saved = 0;
+    const failures = [];
+    for (let i = 0; i < files.length; i++) {
+      toast(`上傳中… ${i + 1}/${files.length}`);
+      try {
+        const prepared = await prepareFile(files[i]);
+        const result = await api('uploadPhoto', { profile, stopId: stop.id, file: prepared });
+        photos.push(result.photo);
+        photos.sort((a, b) => a.name.localeCompare(b.name));
+        saved += 1;
+        renderPhotos();
+      } catch (e) {
+        failures.push(`${files[i].name}：${e.message}`);
+      }
+    }
+    if (saved && !failures.length) toast(`已上傳 ${saved} 個檔案`);
+    else if (saved) toast(`已上傳 ${saved} 個，${failures.length} 個失敗`);
+    else toast('上傳失敗：' + failures[0]);
+  };
+  return card;
 }
 
 function activityKey(title) {
@@ -435,6 +502,14 @@ async function copyRecap() {
     const np = n - nv;
     const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
     lines.push(`${rec.checked ? '✓' : '○'} ${stop.title}${mediaText ? `（${mediaText}）` : ''}${rec.note ? ` — ${rec.note}` : ''}`);
+  }
+  const freeRec = myRecord(`free-${day.date}`);
+  const freeMedia = photosFor(day, { title: '自由發揮' });
+  if (freeRec.note || freeMedia.length) {
+    const nv = freeMedia.filter(isVideo).length;
+    const np = freeMedia.length - nv;
+    const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
+    lines.push(`自由發揮${mediaText ? `（${mediaText}）` : ''}${freeRec.note ? ` — ${freeRec.note}` : ''}`);
   }
   lines.push(`住：${day.stay}`);
   lines.push(`請依這個結果，幫我做今天的短影片回顧。照片在 Google Drive「${DATA.folderName || '家人行程照片'}」資料夾，檔名格式 YYYY-MM-DD_名字_活動名稱_序號.jpg/mp4，請讀全家人的照片和影片。`);
