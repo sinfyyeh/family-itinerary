@@ -80,3 +80,6 @@ button{font:inherit;cursor:pointer}
 #copyRecapText{width:100%;padding:13px;margin-top:10px;border:1px solid var(--accent);border-radius:12px;background:#fff;color:var(--accent);font-weight:700;font-size:16px}
 
 .who-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none}
+
+body.big-font main,body.big-font #topbar{zoom:1.18}
+#fontToggle{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--accent)}

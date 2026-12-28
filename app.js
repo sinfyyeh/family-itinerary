@@ -101,6 +101,12 @@ function bindStaticEvents() {
     $('picker').hidden = false;
   };
   $('copyRecap').onclick = copyRecap;
+  if (localStorage.getItem('sydney-big-font') === '1') document.body.classList.add('big-font');
+  $('fontToggle').onclick = () => {
+    const on = document.body.classList.toggle('big-font');
+    localStorage.setItem('sydney-big-font', on ? '1' : '0');
+    toast(on ? '已放大字體' : '已恢復一般字體');
+  };
   $('copyRecapText').onclick = copyRecapText;
   $('viewerClose').onclick = closeViewer;
   $('viewerDelete').onclick = deleteViewerPhoto;
@@ -197,7 +203,9 @@ async function renderDay() {
   $('dayMeta').innerHTML =
     `<span class="chip">住：${escapeHtml(day.stay)}</span>` +
     (day.driveKm ? `<span class="chip">開車約 ${escapeHtml(day.driveKm)} 公里</span>` : '') +
-    `<span class="chip">${day.stops.length} 個行程點</span>`;
+    `<span class="chip">${day.stops.length} 個行程點</span>` +
+    `<span class="chip" id="weatherChip">天氣載入中…</span>`;
+  loadWeather(day);
 
   photos = [];
   try {
@@ -544,5 +552,35 @@ async function copyRecapText() {
     toast('已複製，貼給 Muse 就好');
   } catch (_) {
     toast('複製失敗，請手動選取');
+  }
+}
+
+const WEATHER_PLACES = {
+  '2027-01-29': ['台北', 25.03, 121.56], '2027-01-30': ['雪梨', -33.87, 151.21],
+  '2027-01-31': ['藍山', -33.71, 150.31], '2027-02-01': ['Goulburn', -34.75, 149.72],
+  '2027-02-02': ['坎培拉', -35.28, 149.13], '2027-02-03': ['坎培拉', -35.28, 149.13],
+  '2027-02-04': ['Jindabyne', -36.42, 148.62], '2027-02-05': ['Kosciuszko', -36.45, 148.26],
+  '2027-02-06': ['Narooma', -36.22, 150.13], '2027-02-07': ['Nowra', -34.88, 150.60],
+  '2027-02-08': ['雪梨', -33.87, 151.21], '2027-02-09': ['雪梨', -33.87, 151.21],
+  '2027-02-10': ['台北', 25.03, 121.56]
+};
+const WEATHER_TEXT = {0:'晴',1:'大致晴',2:'多雲',3:'陰',45:'霧',48:'霧',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'小雨',63:'雨',65:'大雨',71:'小雪',73:'雪',75:'大雪',80:'陣雨',81:'陣雨',82:'強陣雨',95:'雷雨',96:'雷雨',99:'雷雨'};
+async function loadWeather(day) {
+  const place = WEATHER_PLACES[day.date];
+  const chip = $('weatherChip');
+  if (!place || !chip) return;
+  const daysAhead = Math.round((new Date(day.date + 'T00:00:00') - new Date(new Date().toLocaleDateString('en-CA') + 'T00:00:00')) / 86400000);
+  if (daysAhead > 15) { chip.textContent = `${place[0]}天氣：出發前兩週顯示`; return; }
+  if (daysAhead < -7) { chip.textContent = `${place[0]}天氣：—`; return; }
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${place[1]}&longitude=${place[2]}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${day.date}&end_date=${day.date}`;
+    const r = await fetch(url);
+    const j = await r.json();
+    const d = j.daily;
+    if (!d || !d.time || !d.time.length) throw new Error('no data');
+    const rain = d.precipitation_probability_max && d.precipitation_probability_max[0] != null ? `，降雨 ${d.precipitation_probability_max[0]}%` : '';
+    chip.textContent = `${place[0]} ${WEATHER_TEXT[d.weather_code[0]] || ''} ${Math.round(d.temperature_2m_min[0])}–${Math.round(d.temperature_2m_max[0])}°C${rain}`;
+  } catch (_) {
+    chip.textContent = `${place[0]}天氣：暫時查不到`;
   }
 }
