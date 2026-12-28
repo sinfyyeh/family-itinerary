@@ -227,8 +227,8 @@ function stopCard(day, stop) {
     <p class="stopDesc">${escapeHtml(stop.desc)}</p>
     <div class="noteBox"><textarea placeholder="加備注…" aria-label="${escapeHtml(stop.title)} 備注"></textarea></div>
     <div class="photoRow">
-      <label class="uploadBtn">＋ 上傳照片
-        <input type="file" accept="image/*" multiple hidden>
+      <label class="uploadBtn">＋ 上傳照片/影片
+        <input type="file" accept="image/*,video/*" multiple hidden>
       </label>
       <span class="photoCount"></span>
     </div>
@@ -253,13 +253,13 @@ function stopCard(day, stop) {
   const listEl = card.querySelector('.photoList');
   const renderPhotos = () => {
     const mine = photosFor(day, stop);
-    countEl.textContent = mine.length ? `已上傳 ${mine.length} 張` : '';
+    countEl.textContent = mine.length ? `已上傳 ${mine.length} 個` : '';
     listEl.innerHTML = '';
     mine.forEach((photo, index) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'photoChip';
-      b.textContent = `照片 ${index + 1}`;
+      b.textContent = `${isVideo(photo) ? '影片' : '照片'} ${index + 1}`;
       b.title = photo.name;
       b.onclick = () => openViewer(photo);
       listEl.appendChild(b);
@@ -275,9 +275,9 @@ function stopCard(day, stop) {
     let saved = 0;
     const failures = [];
     for (let i = 0; i < files.length; i++) {
-      toast(`上傳照片中… ${i + 1}/${files.length}`);
+      toast(`上傳中… ${i + 1}/${files.length}`);
       try {
-        const prepared = await preparePhoto(files[i]);
+        const prepared = await prepareFile(files[i]);
         const result = await api('uploadPhoto', { profile, stopId: stop.id, file: prepared });
         photos.push(result.photo);
         photos.sort((a, b) => a.name.localeCompare(b.name));
@@ -287,13 +287,27 @@ function stopCard(day, stop) {
         failures.push(`${files[i].name}：${e.message}`);
       }
     }
-    if (saved && !failures.length) toast(`已上傳 ${saved} 張照片`);
-    else if (saved) toast(`已上傳 ${saved} 張，${failures.length} 張失敗`);
+    if (saved && !failures.length) toast(`已上傳 ${saved} 個檔案`);
+    else if (saved) toast(`已上傳 ${saved} 個，${failures.length} 個失敗`);
     else toast('上傳失敗：' + failures[0]);
-    if (failures.length) console.warn('照片上傳失敗', failures);
+    if (failures.length) console.warn('上傳失敗', failures);
   };
 
   return card;
+}
+
+function isVideo(file) {
+  return (file.mimeType || file.type || '').startsWith('video/') || /\.(mp4|mov|webm)$/i.test(file.name || '');
+}
+
+async function prepareFile(file) {
+  if (isVideo(file)) {
+    if (file.size > 30 * 1024 * 1024) {
+      throw new Error('影片太大，請控制在 30MB 以內（約 1080p 10–20 秒）');
+    }
+    return { name: file.name, type: file.type || 'video/mp4', dataBase64: await blobToBase64(file) };
+  }
+  return preparePhoto(file);
 }
 
 async function preparePhoto(file) {
@@ -361,12 +375,21 @@ async function openViewer(photo) {
   $('viewer').hidden = false;
   $('viewerName').textContent = photo.name;
   $('viewerImage').removeAttribute('src');
-  $('viewerStatus').textContent = '載入照片中…';
+  $('viewerImage').hidden = true;
+  const vv = $('viewerVideo');
+  vv.pause(); vv.removeAttribute('src'); vv.load(); vv.hidden = true;
+  $('viewerStatus').textContent = '載入中…';
   $('viewerDelete').disabled = true;
   try {
     const result = await api('getPhoto', { fileId: photo.id });
     if (!viewerPhoto || viewerPhoto.id !== photo.id) return;
-    $('viewerImage').src = result.photo.dataUrl;
+    if (isVideo(result.photo)) {
+      vv.src = result.photo.dataUrl;
+      vv.hidden = false;
+    } else {
+      $('viewerImage').src = result.photo.dataUrl;
+      $('viewerImage').hidden = false;
+    }
     $('viewerStatus').textContent = '';
     $('viewerDelete').disabled = false;
   } catch (e) {
@@ -378,11 +401,13 @@ function closeViewer() {
   viewerPhoto = null;
   $('viewer').hidden = true;
   $('viewerImage').removeAttribute('src');
+  const vv = $('viewerVideo');
+  vv.pause(); vv.removeAttribute('src'); vv.load();
 }
 
 async function deleteViewerPhoto() {
   if (!viewerPhoto) return;
-  if (!window.confirm(`刪除「${viewerPhoto.name}」？\n照片會移到 Google Drive 垃圾桶。`)) return;
+  if (!window.confirm(`刪除「${viewerPhoto.name}」？\n檔案會移到 Google Drive 垃圾桶。`)) return;
   const deleting = viewerPhoto;
   $('viewerDelete').disabled = true;
   try {
@@ -390,7 +415,7 @@ async function deleteViewerPhoto() {
     photos = photos.filter(p => p.id !== deleting.id);
     closeViewer();
     await renderDay();
-    toast('照片已刪除');
+    toast('已刪除');
   } catch (e) {
     $('viewerDelete').disabled = false;
     toast('刪除失敗：' + e.message);
@@ -403,10 +428,13 @@ async function copyRecap() {
   for (const stop of day.stops) {
     const rec = myRecord(stop.id);
     const n = photosFor(day, stop).length;
-    lines.push(`${rec.checked ? '✓' : '○'} ${stop.title}${n ? `（照片 ${n} 張）` : ''}${rec.note ? ` — ${rec.note}` : ''}`);
+    const nv = photosFor(day, stop).filter(isVideo).length;
+    const np = n - nv;
+    const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
+    lines.push(`${rec.checked ? '✓' : '○'} ${stop.title}${mediaText ? `（${mediaText}）` : ''}${rec.note ? ` — ${rec.note}` : ''}`);
   }
   lines.push(`住：${day.stay}`);
-  lines.push(`請依這個結果，幫我做今天的短影片回顧。照片在 Google Drive「${DATA.folderName || '家人行程照片'}」資料夾，檔名格式 YYYY-MM-DD_名字_活動名稱_序號.jpg，請讀全家人的照片。`);
+  lines.push(`請依這個結果，幫我做今天的短影片回顧。照片在 Google Drive「${DATA.folderName || '家人行程照片'}」資料夾，檔名格式 YYYY-MM-DD_名字_活動名稱_序號.jpg/mp4，請讀全家人的照片和影片。`);
   try {
     await navigator.clipboard.writeText(lines.join('\n'));
     toast('已複製，貼給 Muse 就好');
