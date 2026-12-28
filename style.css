@@ -1,0 +1,74 @@
+:root{
+  --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#687386; --accent:#0b6e99; --line:#e3e8ef;
+  /* 台北101 背景圖：預設 CSS 漸層佔位（無版權疑慮）。
+     想換真照片，把自己拍的或有授權的圖放 public/images/ 後改下面兩行：
+     --hero-0129:url("images/taipei101-night.jpg");
+     --hero-0210:url("images/taipei101-day.jpg"); */
+  --hero-0129:linear-gradient(160deg,#101d3a 0%,#274b7a 55%,#e8a13a 130%);
+  --hero-0210:linear-gradient(160deg,#7ec3e8 0%,#cfeaf7 60%,#f4e3b2 130%);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:640px;margin:0 auto;padding:16px 14px 48px}
+#topbar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:10px 14px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+#topbar[hidden]{display:none}
+#who{font-weight:700}
+#progress{margin-left:auto;color:var(--muted);font-size:14px}
+button{font:inherit;cursor:pointer}
+#switchUser{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px}
+#picker{text-align:center;padding-top:8vh}
+#picker h1{font-size:32px;margin:0 0 8px}
+.sub{color:var(--muted);line-height:1.7}
+#profileList{display:grid;gap:12px;margin-top:28px}
+.profile{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card);font-size:19px;font-weight:600;text-align:left}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:20px;flex:none}
+#dayNav{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+#dayNav::-webkit-scrollbar{display:none}
+.dayBtn{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;color:var(--muted)}
+.dayBtn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+#dayHero{border-radius:20px;padding:26px 20px;color:#fff;background:linear-gradient(150deg,#0b6e99,#35a3c9);background-size:cover;background-position:center;min-height:132px;display:flex;flex-direction:column;justify-content:flex-end}
+#dayHero.taipei101-night{background-image:var(--hero-0129)}
+#dayHero.taipei101-day{background-image:var(--hero-0210);color:#17334a}
+#dayHero .date{font-size:14px;opacity:.9}
+#dayHero h2{margin:4px 0 0;font-size:26px}
+#dayMeta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px;color:var(--muted);font-size:14px}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.stop{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.stopHead{display:flex;gap:12px;align-items:flex-start}
+.stopHead input[type=checkbox]{width:26px;height:26px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.stopTitle{font-size:18px;font-weight:700;line-height:1.4}
+.stop.done .stopTitle{text-decoration:line-through;color:var(--muted)}
+.stopTime{color:var(--accent);font-weight:700;font-size:14px}
+.stopDesc{color:var(--muted);line-height:1.65;margin:8px 0 0 38px}
+.noteBox{margin:12px 0 0 38px}
+.noteBox textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical;min-height:42px}
+.photoRow{margin:12px 0 0 38px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.uploadBtn{display:inline-block;border:1px dashed var(--accent);color:var(--accent);border-radius:10px;padding:9px 14px;font-weight:600;background:#f0f8fb}
+.photoCount{color:var(--muted);font-size:14px}
+#recap{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:20px}
+#copyRecap{width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:16px}
+.hint{color:var(--muted);font-size:13px;line-height:1.6}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1c2430;color:#fff;padding:11px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center;z-index:9}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+/* GitHub Pages + Apps Script 版新增 */
+#gate{text-align:center;padding-top:8vh}
+#gate h1{font-size:32px;margin:0 0 8px}
+.sub{white-space:pre-line}
+#passcodeForm{display:grid;gap:12px;max-width:360px;margin:28px auto 0}
+#passcodeInput{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px;font:inherit;text-align:center;background:#fff}
+#passcodeSubmit{border:0;border-radius:12px;padding:14px;background:var(--accent);color:#fff;font-weight:700;font-size:16px}
+#passcodeSubmit:disabled{opacity:.55}
+#gateStatus{min-height:22px;margin-top:14px}
+.photoList{margin:10px 0 0 38px;display:flex;flex-wrap:wrap;gap:8px}
+.photoChip{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:7px 12px;color:var(--accent);font-weight:600}
+#viewer{position:fixed;inset:0;z-index:20;background:rgba(10,15,22,.94);color:#fff;display:flex;flex-direction:column;padding:14px}
+#viewer[hidden]{display:none}
+.viewerBar{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#viewerName{font-size:13px;word-break:break-all;flex:1}
+#viewerClose{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:8px 14px}
+.viewerBody{flex:1;min-height:0;display:grid;place-items:center}
+#viewerImage{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+#viewerStatus{color:#dbe7f0}
+#viewerDelete{margin-top:12px;border:0;border-radius:12px;padding:13px;background:#b42318;color:#fff;font-weight:700}
+#viewerDelete:disabled{opacity:.5}

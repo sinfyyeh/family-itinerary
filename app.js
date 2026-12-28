@@ -1,0 +1,420 @@
+'use strict';
+
+const API_URL = String(window.SYDNEY_API_URL || '').trim();
+let DATA = null;
+let profile = localStorage.getItem('sydney-profile') || null;
+let dayIndex = 0;
+let records = {};   // { profileId: { stopId: {checked, note} } }
+let photos = [];    // 當天此人的照片 metadata
+let viewerPhoto = null;
+
+const $ = id => document.getElementById(id);
+const profileName = id => (DATA.profiles.find(p => p.id === id) || {}).name || id;
+const myRecord = stopId => (records[profile] && records[profile][stopId]) || {};
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+async function api(action, payload = {}) {
+  if (!API_URL || API_URL.includes('PASTE_APPS_SCRIPT')) {
+    const err = new Error('尚未設定 Apps Script 網址，請先完成部署並修改 config.js');
+    err.code = 'API_NOT_CONFIGURED';
+    throw err;
+  }
+  const passcode = localStorage.getItem('sydney-passcode') || '';
+  let res;
+  try {
+    // text/plain 是 simple request，可避免 Apps Script Web App 的 CORS preflight 問題。
+    res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, passcode, ...payload }),
+      redirect: 'follow',
+    });
+  } catch (_) {
+    throw new Error('連不到後端，請檢查網路後再試一次');
+  }
+  const json = await res.json().catch(() => null);
+  if (!json) throw new Error(`後端回應不正確 (${res.status})`);
+  if (!json.ok) {
+    const err = new Error(json.error || '請求失敗');
+    err.code = json.code || 'SERVER_ERROR';
+    throw err;
+  }
+  return json;
+}
+
+async function init() {
+  bindStaticEvents();
+  if (!API_URL || API_URL.includes('PASTE_APPS_SCRIPT')) {
+    $('gateStatus').textContent = '尚未完成部署：請先把 Apps Script Web App 網址填入 config.js。';
+    return;
+  }
+  const saved = localStorage.getItem('sydney-passcode');
+  if (saved) {
+    $('gateStatus').textContent = '載入中…';
+    try {
+      await bootstrap();
+      return;
+    } catch (e) {
+      if (e.code === 'PASSCODE_REQUIRED') localStorage.removeItem('sydney-passcode');
+      $('gateStatus').textContent = e.message;
+    }
+  }
+  $('passcodeInput').focus();
+}
+
+function bindStaticEvents() {
+  $('passcodeForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const entered = $('passcodeInput').value.trim();
+    if (!entered) return;
+    localStorage.setItem('sydney-passcode', entered);
+    $('passcodeSubmit').disabled = true;
+    $('gateStatus').textContent = '確認中…';
+    try {
+      await bootstrap();
+    } catch (e) {
+      localStorage.removeItem('sydney-passcode');
+      $('gateStatus').textContent = e.message;
+    } finally {
+      $('passcodeSubmit').disabled = false;
+    }
+  };
+
+  $('switchUser').onclick = () => {
+    profile = null;
+    localStorage.removeItem('sydney-profile');
+    $('trip').hidden = true;
+    $('topbar').hidden = true;
+    $('picker').hidden = false;
+  };
+  $('copyRecap').onclick = copyRecap;
+  $('viewerClose').onclick = closeViewer;
+  $('viewerDelete').onclick = deleteViewerPhoto;
+  $('viewer').addEventListener('click', ev => {
+    if (ev.target === $('viewer')) closeViewer();
+  });
+}
+
+async function bootstrap() {
+  const result = await api('bootstrap');
+  DATA = result.itinerary;
+  records = result.records || {};
+  $('gate').hidden = true;
+  $('tripTitle').textContent = DATA.title || '家人行程表';
+  $('tripSubtitle').textContent = DATA.subtitle || '先選你的名字';
+  renderPicker();
+  if (profile && DATA.profiles.some(p => p.id === profile)) {
+    await enterTrip();
+  } else {
+    $('picker').hidden = false;
+  }
+}
+
+function renderPicker() {
+  const list = $('profileList');
+  list.innerHTML = '';
+  for (const p of DATA.profiles) {
+    const b = document.createElement('button');
+    b.className = 'profile';
+    b.type = 'button';
+    b.innerHTML = `<span class="avatar">${escapeHtml(p.name[0] || '?')}</span><span>${escapeHtml(p.name)}</span>`;
+    b.onclick = async () => {
+      profile = p.id;
+      localStorage.setItem('sydney-profile', profile);
+      await enterTrip();
+    };
+    list.appendChild(b);
+  }
+}
+
+async function enterTrip() {
+  $('picker').hidden = true;
+  $('trip').hidden = false;
+  $('topbar').hidden = false;
+  $('who').textContent = profileName(profile);
+  const today = new Date().toLocaleDateString('en-CA');
+  const idx = DATA.days.findIndex(d => d.date === today);
+  dayIndex = idx >= 0 ? idx : 0;
+  renderDayNav();
+  await renderDay();
+}
+
+function renderDayNav() {
+  const nav = $('dayNav');
+  nav.innerHTML = '';
+  DATA.days.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dayBtn' + (i === dayIndex ? ' active' : '');
+    b.textContent = `${d.date.slice(5).replace('-', '/')}（${d.weekday}）`;
+    b.onclick = async () => {
+      dayIndex = i;
+      renderDayNav();
+      await renderDay();
+      window.scrollTo({ top: 0 });
+    };
+    nav.appendChild(b);
+  });
+  const active = nav.children[dayIndex];
+  if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+function updateProgress() {
+  const total = DATA.days.reduce((n, d) => n + d.stops.length, 0);
+  const done = Object.values(records[profile] || {}).filter(r => r.checked).length;
+  $('progress').textContent = `${done}/${total} 已完成`;
+}
+
+async function renderDay() {
+  const day = DATA.days[dayIndex];
+  const hero = $('dayHero');
+  hero.className = day.hero || '';
+  hero.innerHTML =
+    `<div class="date">${escapeHtml(day.date)}（${escapeHtml(day.weekday)}）${day.tag ? '・' + escapeHtml(day.tag) : ''}</div>` +
+    `<h2>${escapeHtml(day.title)}</h2>`;
+  $('dayMeta').innerHTML =
+    `<span class="chip">住：${escapeHtml(day.stay)}</span>` +
+    (day.driveKm ? `<span class="chip">開車約 ${escapeHtml(day.driveKm)} 公里</span>` : '') +
+    `<span class="chip">${day.stops.length} 個行程點</span>`;
+
+  photos = [];
+  try {
+    photos = (await api('listPhotos', { profile, date: day.date })).photos || [];
+  } catch (e) {
+    toast('讀取照片清單失敗：' + e.message);
+  }
+
+  const box = $('stops');
+  box.innerHTML = '';
+  for (const stop of day.stops) box.appendChild(stopCard(day, stop));
+  updateProgress();
+}
+
+function activityKey(title) {
+  return String(title || '').replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 40) || '活動';
+}
+
+function photosFor(day, stop) {
+  const prefix = `${day.date}_${profileName(profile)}_${activityKey(stop.title)}_`;
+  return photos.filter(p => p.name.startsWith(prefix));
+}
+
+function stopCard(day, stop) {
+  const rec = myRecord(stop.id);
+  const card = document.createElement('article');
+  card.className = 'stop' + (rec.checked ? ' done' : '');
+  card.innerHTML = `
+    <div class="stopHead">
+      <input type="checkbox" ${rec.checked ? 'checked' : ''} aria-label="完成 ${escapeHtml(stop.title)}">
+      <div>
+        ${stop.time ? `<div class="stopTime">${escapeHtml(stop.time)}</div>` : ''}
+        <div class="stopTitle">${escapeHtml(stop.title)}</div>
+      </div>
+    </div>
+    <p class="stopDesc">${escapeHtml(stop.desc)}</p>
+    <div class="noteBox"><textarea placeholder="加備注…" aria-label="${escapeHtml(stop.title)} 備注"></textarea></div>
+    <div class="photoRow">
+      <label class="uploadBtn">＋ 上傳照片
+        <input type="file" accept="image/*" multiple hidden>
+      </label>
+      <span class="photoCount"></span>
+    </div>
+    <div class="photoList"></div>`;
+
+  const checkbox = card.querySelector('input[type=checkbox]');
+  checkbox.onchange = async () => {
+    card.classList.toggle('done', checkbox.checked);
+    await saveRecord(stop.id, { checked: checkbox.checked });
+    updateProgress();
+  };
+
+  const textarea = card.querySelector('textarea');
+  textarea.value = rec.note || '';
+  let noteTimer = null;
+  textarea.oninput = () => {
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => saveRecord(stop.id, { note: textarea.value }), 700);
+  };
+
+  const countEl = card.querySelector('.photoCount');
+  const listEl = card.querySelector('.photoList');
+  const renderPhotos = () => {
+    const mine = photosFor(day, stop);
+    countEl.textContent = mine.length ? `已上傳 ${mine.length} 張` : '';
+    listEl.innerHTML = '';
+    mine.forEach((photo, index) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'photoChip';
+      b.textContent = `照片 ${index + 1}`;
+      b.title = photo.name;
+      b.onclick = () => openViewer(photo);
+      listEl.appendChild(b);
+    });
+  };
+  renderPhotos();
+
+  card.querySelector('input[type=file]').onchange = async ev => {
+    const files = [...ev.target.files];
+    ev.target.value = '';
+    if (!files.length) return;
+
+    let saved = 0;
+    const failures = [];
+    for (let i = 0; i < files.length; i++) {
+      toast(`上傳照片中… ${i + 1}/${files.length}`);
+      try {
+        const prepared = await preparePhoto(files[i]);
+        const result = await api('uploadPhoto', { profile, stopId: stop.id, file: prepared });
+        photos.push(result.photo);
+        photos.sort((a, b) => a.name.localeCompare(b.name));
+        saved += 1;
+        renderPhotos();
+      } catch (e) {
+        failures.push(`${files[i].name}：${e.message}`);
+      }
+    }
+    if (saved && !failures.length) toast(`已上傳 ${saved} 張照片`);
+    else if (saved) toast(`已上傳 ${saved} 張，${failures.length} 張失敗`);
+    else toast('上傳失敗：' + failures[0]);
+    if (failures.length) console.warn('照片上傳失敗', failures);
+  };
+
+  return card;
+}
+
+async function preparePhoto(file) {
+  // 先在手機端縮小並轉 JPEG，避免 Apps Script 請求過大，也讓 Drive 照片大小一致。
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const maxSide = 1920;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    if (bitmap.close) bitmap.close();
+
+    let quality = 0.84;
+    let blob = await canvasToBlob(canvas, quality);
+    while (blob.size > 1800 * 1024 && quality > 0.55) {
+      quality -= 0.1;
+      blob = await canvasToBlob(canvas, quality);
+    }
+    return {
+      name: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+      type: 'image/jpeg',
+      dataBase64: await blobToBase64(blob),
+    };
+  } catch (_) {
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('這張照片無法在此裝置壓縮且檔案太大');
+    }
+    return { name: file.name, type: file.type || 'image/jpeg', dataBase64: await blobToBase64(file) };
+  }
+}
+
+function canvasToBlob(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('照片壓縮失敗')), 'image/jpeg', quality);
+  });
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = () => reject(new Error('讀取照片失敗'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function saveRecord(stopId, patch) {
+  records[profile] = records[profile] || {};
+  records[profile][stopId] = { ...myRecord(stopId), ...patch };
+  try {
+    const result = await api('saveRecord', { profile, stopId, ...patch });
+    records[profile][stopId] = result.record;
+  } catch (e) {
+    toast('儲存失敗：' + e.message);
+  }
+}
+
+async function openViewer(photo) {
+  viewerPhoto = photo;
+  $('viewer').hidden = false;
+  $('viewerName').textContent = photo.name;
+  $('viewerImage').removeAttribute('src');
+  $('viewerStatus').textContent = '載入照片中…';
+  $('viewerDelete').disabled = true;
+  try {
+    const result = await api('getPhoto', { fileId: photo.id });
+    if (!viewerPhoto || viewerPhoto.id !== photo.id) return;
+    $('viewerImage').src = result.photo.dataUrl;
+    $('viewerStatus').textContent = '';
+    $('viewerDelete').disabled = false;
+  } catch (e) {
+    $('viewerStatus').textContent = '載入失敗：' + e.message;
+  }
+}
+
+function closeViewer() {
+  viewerPhoto = null;
+  $('viewer').hidden = true;
+  $('viewerImage').removeAttribute('src');
+}
+
+async function deleteViewerPhoto() {
+  if (!viewerPhoto) return;
+  if (!window.confirm(`刪除「${viewerPhoto.name}」？\n照片會移到 Google Drive 垃圾桶。`)) return;
+  const deleting = viewerPhoto;
+  $('viewerDelete').disabled = true;
+  try {
+    await api('deletePhoto', { fileId: deleting.id });
+    photos = photos.filter(p => p.id !== deleting.id);
+    closeViewer();
+    await renderDay();
+    toast('照片已刪除');
+  } catch (e) {
+    $('viewerDelete').disabled = false;
+    toast('刪除失敗：' + e.message);
+  }
+}
+
+async function copyRecap() {
+  const day = DATA.days[dayIndex];
+  const lines = [`【${day.date.slice(5).replace('-', '/')}（${day.weekday}）${day.title}】${profileName(profile)} 的紀錄`];
+  for (const stop of day.stops) {
+    const rec = myRecord(stop.id);
+    const n = photosFor(day, stop).length;
+    lines.push(`${rec.checked ? '✓' : '○'} ${stop.title}${n ? `（照片 ${n} 張）` : ''}${rec.note ? ` — ${rec.note}` : ''}`);
+  }
+  lines.push(`住：${day.stay}`);
+  lines.push(`請依這個結果，幫我做今天的短影片回顧。照片在 Google Drive「${DATA.folderName || '家人行程照片'}」資料夾，檔名格式 YYYY-MM-DD_名字_活動名稱_序號.jpg，請讀全家人的照片。`);
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    toast('已複製，貼給 Muse 就好');
+  } catch (_) {
+    toast('複製失敗，請手動選取');
+  }
+}
+
+init().catch(e => {
+  $('gateStatus').textContent = '載入失敗：' + e.message;
+});

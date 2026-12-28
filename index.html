@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>家人行程表</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar" hidden>
+  <button id="switchUser" type="button">換人</button>
+  <div id="who"></div>
+  <div id="progress"></div>
+</header>
+
+<main>
+  <section id="gate">
+    <h1>家人行程表</h1>
+    <p class="sub">請輸入家人通行碼<br>只要輸入一次，之後這支手機會記住</p>
+    <form id="passcodeForm">
+      <input id="passcodeInput" type="password" autocomplete="current-password"
+             inputmode="text" placeholder="家人通行碼" aria-label="家人通行碼">
+      <button id="passcodeSubmit" type="submit">進入</button>
+    </form>
+    <p id="gateStatus" class="hint" role="status"></p>
+  </section>
+
+  <section id="picker" hidden>
+    <h1 id="tripTitle">家人行程表</h1>
+    <p class="sub" id="tripSubtitle">先選你的名字</p>
+    <div id="profileList"></div>
+  </section>
+
+  <section id="trip" hidden>
+    <nav id="dayNav" aria-label="日期"></nav>
+    <div id="dayHero"></div>
+    <div id="dayMeta"></div>
+    <div id="stops"></div>
+    <section id="recap">
+      <h2>今日回顧</h2>
+      <button id="copyRecap" type="button">複製今日回顧文字</button>
+      <p class="hint">貼給 Muse，它會依檔名到 Google Drive 抓全家照片做短影片。</p>
+    </section>
+  </section>
+</main>
+
+<div id="viewer" hidden role="dialog" aria-modal="true" aria-label="照片預覽">
+  <div class="viewerBar">
+    <div id="viewerName"></div>
+    <button id="viewerClose" type="button">關閉</button>
+  </div>
+  <div class="viewerBody">
+    <img id="viewerImage" alt="行程照片">
+    <p id="viewerStatus" class="hint"></p>
+  </div>
+  <button id="viewerDelete" type="button">刪除這張照片</button>
+</div>
+
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
