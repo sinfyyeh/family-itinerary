@@ -495,30 +495,17 @@ async function deleteViewerPhoto() {
 
 async function copyRecap() {
   const day = DATA.days[dayIndex];
-  const lines = [`【${day.date.slice(5).replace('-', '/')}（${day.weekday}）${day.title}】${profileName(profile)} 的紀錄`];
-  for (const stop of day.stops) {
-    const rec = myRecord(stop.id);
-    const n = photosFor(day, stop).length;
-    const nv = photosFor(day, stop).filter(isVideo).length;
-    const np = n - nv;
-    const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
-    lines.push(`${rec.checked ? '✓' : '○'} ${stop.title}${mediaText ? `（${mediaText}）` : ''}${rec.note ? ` — ${rec.note}` : ''}`);
-  }
-  const freeRec = myRecord(`free-${day.date}`);
-  const freeMedia = photosFor(day, { title: '自由發揮' });
-  if (freeRec.note || freeMedia.length) {
-    const nv = freeMedia.filter(isVideo).length;
-    const np = freeMedia.length - nv;
-    const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
-    lines.push(`自由發揮${mediaText ? `（${mediaText}）` : ''}${freeRec.note ? ` — ${freeRec.note}` : ''}`);
-  }
-  lines.push(`住：${day.stay}`);
-  lines.push(`請依這個結果，幫我做今天的短影片回顧。照片在 Google Drive「${DATA.folderName || '家人行程照片'}」資料夾，檔名格式 YYYY-MM-DD_名字_活動名稱_序號.jpg/mp4，請讀全家人的照片和影片。`);
+  const btn = $('copyRecap');
+  btn.disabled = true;
+  btn.textContent = '送出中…';
   try {
-    await navigator.clipboard.writeText(lines.join('\n'));
-    toast('已複製，貼給 Muse 就好');
-  } catch (_) {
-    toast('複製失敗，請手動選取');
+    const r = await api('requestRecap', { profile, date: day.date });
+    toast(r.recap && r.recap.sent ? '已送出，當日影片會提供給 Sinfy' : '今天已經送出過了，影片會提供給 Sinfy');
+  } catch (e) {
+    toast('送出失敗：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '今日回顧';
   }
 }
 

@@ -74,3 +74,5 @@ button{font:inherit;cursor:pointer}
 #viewerStatus{color:#dbe7f0}
 #viewerDelete{margin-top:12px;border:0;border-radius:12px;padding:13px;background:#b42318;color:#fff;font-weight:700}
 #viewerDelete:disabled{opacity:.5}
+
+.recap-note{color:var(--muted);font-size:14px;text-align:center;margin:8px 0 0}
