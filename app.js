@@ -182,6 +182,9 @@ async function renderDay() {
   const day = DATA.days[dayIndex];
   const hero = $('dayHero');
   hero.className = day.hero || '';
+  const mmdd = day.date.slice(5).replace('-', '');
+  hero.style.backgroundImage =
+    `linear-gradient(180deg, rgba(10,20,35,.15), rgba(10,20,35,.55)), url("${(window.HERO_IMAGES || {})[mmdd] || '' }")`;
   hero.innerHTML =
     `<div class="date">${escapeHtml(day.date)}（${escapeHtml(day.weekday)}）${day.tag ? '・' + escapeHtml(day.tag) : ''}</div>` +
     `<h2>${escapeHtml(day.title)}</h2>`;

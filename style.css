@@ -28,7 +28,7 @@ button{font:inherit;cursor:pointer}
 .dayBtn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 #dayHero{border-radius:20px;padding:26px 20px;color:#fff;background:linear-gradient(150deg,#0b6e99,#35a3c9);background-size:cover;background-position:center;min-height:132px;display:flex;flex-direction:column;justify-content:flex-end}
 #dayHero.taipei101-night{background-image:var(--hero-0129)}
-#dayHero.taipei101-day{background-image:var(--hero-0210);color:#17334a}
+
 #dayHero .date{font-size:14px;opacity:.9}
 #dayHero h2{margin:4px 0 0;font-size:26px}
 #dayMeta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px;color:var(--muted);font-size:14px}
