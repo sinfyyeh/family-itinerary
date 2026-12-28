@@ -101,6 +101,7 @@ function bindStaticEvents() {
     $('picker').hidden = false;
   };
   $('copyRecap').onclick = copyRecap;
+  $('copyRecapText').onclick = copyRecapText;
   $('viewerClose').onclick = closeViewer;
   $('viewerDelete').onclick = deleteViewerPhoto;
   $('viewer').addEventListener('click', ev => {
@@ -146,6 +147,7 @@ async function enterTrip() {
   $('trip').hidden = false;
   $('topbar').hidden = false;
   $('who').textContent = profileName(profile);
+  $('copyRecapText').hidden = profile !== 'sinfy';
   const today = new Date().toLocaleDateString('en-CA');
   const idx = DATA.days.findIndex(d => d.date === today);
   dayIndex = idx >= 0 ? idx : 0;
@@ -512,3 +514,32 @@ async function copyRecap() {
 init().catch(e => {
   $('gateStatus').textContent = '載入失敗：' + e.message;
 });
+
+async function copyRecapText() {
+  const day = DATA.days[dayIndex];
+  const lines = [`【${day.date.slice(5).replace('-', '/')}（${day.weekday}）${day.title}】${profileName(profile)} 的紀錄`];
+  for (const stop of day.stops) {
+    const rec = myRecord(stop.id);
+    const media = photosFor(day, stop);
+    const nv = media.filter(isVideo).length;
+    const np = media.length - nv;
+    const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
+    lines.push(`${rec.checked ? '✓' : '○'} ${stop.title}${mediaText ? `（${mediaText}）` : ''}${rec.note ? ` — ${rec.note}` : ''}`);
+  }
+  const freeRec = myRecord(`free-${day.date}`);
+  const freeMedia = photosFor(day, { title: '自由發揮' });
+  if (freeRec.note || freeMedia.length) {
+    const nv = freeMedia.filter(isVideo).length;
+    const np = freeMedia.length - nv;
+    const mediaText = [np ? `照片 ${np} 張` : '', nv ? `影片 ${nv} 支` : ''].filter(Boolean).join('、');
+    lines.push(`自由發揮${mediaText ? `（${mediaText}）` : ''}${freeRec.note ? ` — ${freeRec.note}` : ''}`);
+  }
+  lines.push(`住：${day.stay}`);
+  lines.push(`請依這個結果，幫我做今天的短影片回顧。照片在 Google Drive「${DATA.folderName || '家人行程照片'}」資料夾，檔名格式 YYYY-MM-DD_名字_活動名稱_序號.jpg/mp4，請讀全家人的照片和影片。`);
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    toast('已複製，貼給 Muse 就好');
+  } catch (_) {
+    toast('複製失敗，請手動選取');
+  }
+}
