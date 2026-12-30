@@ -180,7 +180,18 @@ function renderDayNav() {
     };
     nav.appendChild(b);
   });
-  const active = nav.children[dayIndex];
+  const ab = document.createElement('button');
+  ab.type = 'button';
+  ab.className = 'dayBtn' + (dayIndex === -1 ? ' active' : '');
+  ab.textContent = '附錄・船班';
+  ab.onclick = () => {
+    dayIndex = -1;
+    renderDayNav();
+    showAppendix();
+    window.scrollTo({ top: 0 });
+  };
+  nav.appendChild(ab);
+  const active = nav.children[dayIndex === -1 ? DATA.days.length : dayIndex];
   if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
@@ -190,7 +201,20 @@ function updateProgress() {
   $('progress').textContent = `${done}/${total} 已完成`;
 }
 
+function showAppendix() {
+  $('appendix').hidden = false;
+  $('dayHero').hidden = true;
+  $('dayMeta').hidden = true;
+  $('stops').hidden = true;
+  $('recap').hidden = true;
+}
+
 async function renderDay() {
+  $('appendix').hidden = true;
+  $('dayHero').hidden = false;
+  $('dayMeta').hidden = false;
+  $('stops').hidden = false;
+  $('recap').hidden = false;
   const day = DATA.days[dayIndex];
   const hero = $('dayHero');
   hero.className = day.hero || '';

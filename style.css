@@ -85,3 +85,16 @@ body.big-font main,body.big-font #topbar{zoom:1.18}
 #fontToggle{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--accent)}
 
 .recap-download{display:block;text-align:center;margin-top:10px;padding:13px;border-radius:12px;background:#e8f4fb;border:1px solid #bcd9ea;color:#0b5f86;font-weight:700;text-decoration:none}
+
+#appendixHero{border-radius:20px;padding:26px 20px;color:#fff;background:linear-gradient(150deg,#0b6e99,#35a3c9);min-height:132px;display:flex;flex-direction:column;justify-content:flex-end}
+#appendixHero .date{font-size:14px;opacity:.9}
+#appendixHero h2{margin:4px 0 0;font-size:26px}
+.appendixCard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.appendixCard h3{margin:20px 0 6px;font-size:17px;color:var(--accent)}
+.appendixCard h3:first-of-type{margin-top:14px}
+.appendixIntro{line-height:1.65;margin:0}
+.appendixNote{color:var(--muted);line-height:1.65;margin:6px 0}
+.ferryTable{width:100%;border-collapse:collapse;margin:8px 0;font-size:16px}
+.ferryTable th,.ferryTable td{border:1px solid var(--line);padding:8px 6px;text-align:center}
+.ferryTable th{background:#f0f8fb;color:var(--accent);font-size:14px}
+.ferryTable td:nth-child(odd){font-weight:700}
