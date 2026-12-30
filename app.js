@@ -101,12 +101,6 @@ function bindStaticEvents() {
     $('picker').hidden = false;
   };
   $('copyRecap').onclick = copyRecap;
-  if (localStorage.getItem('sydney-big-font') === '1') document.body.classList.add('big-font');
-  $('fontToggle').onclick = () => {
-    const on = document.body.classList.toggle('big-font');
-    localStorage.setItem('sydney-big-font', on ? '1' : '0');
-    toast(on ? '已放大字體' : '已恢復一般字體');
-  };
   $('copyRecapText').onclick = copyRecapText;
   $('viewerClose').onclick = closeViewer;
   $('viewerDelete').onclick = deleteViewerPhoto;
@@ -159,14 +153,27 @@ async function enterTrip() {
   $('copyRecapText').hidden = profile !== 'sinfy';
   const today = new Date().toLocaleDateString('en-CA');
   const idx = DATA.days.findIndex(d => d.date === today);
-  dayIndex = idx >= 0 ? idx : 0;
+  if (idx >= 0) dayIndex = idx;
+  else if (today < DATA.days[0].date) dayIndex = -2;
+  else dayIndex = DATA.days.length - 1;
   renderDayNav();
-  await renderDay();
+  if (dayIndex === -2) showPrep(); else await renderDay();
 }
 
 function renderDayNav() {
   const nav = $('dayNav');
   nav.innerHTML = '';
+  const pb = document.createElement('button');
+  pb.type = 'button';
+  pb.className = 'dayBtn' + (dayIndex === -2 ? ' active' : '');
+  pb.textContent = '出發前準備';
+  pb.onclick = () => {
+    dayIndex = -2;
+    renderDayNav();
+    showPrep();
+    window.scrollTo({ top: 0 });
+  };
+  nav.appendChild(pb);
   DATA.days.forEach((d, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -191,17 +198,54 @@ function renderDayNav() {
     window.scrollTo({ top: 0 });
   };
   nav.appendChild(ab);
-  const active = nav.children[dayIndex === -1 ? DATA.days.length : dayIndex];
+  const active = nav.children[dayIndex === -2 ? 0 : dayIndex === -1 ? DATA.days.length + 1 : dayIndex + 1];
   if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
 function updateProgress() {
   const total = DATA.days.reduce((n, d) => n + d.stops.length, 0);
-  const done = Object.values(records[profile] || {}).filter(r => r.checked).length;
+  const done = Object.entries(records[profile] || {}).filter(([id, r]) => r.checked && !id.startsWith('prep-') && !id.startsWith('free-')).length;
   $('progress').textContent = `${done}/${total} 已完成`;
 }
 
+const PREP_ITEMS = [
+  { id: 'prep-passport', title: '護照' },
+  { id: 'prep-idp', title: '國際駕照' },
+  { id: 'prep-credit-card', title: '個人信用卡' },
+];
+
+function showPrep() {
+  $('prep').hidden = false;
+  $('appendix').hidden = true;
+  $('dayHero').hidden = true;
+  $('dayMeta').hidden = true;
+  $('stops').hidden = true;
+  $('recap').hidden = true;
+  $('prepHero').style.backgroundImage =
+    `linear-gradient(180deg, rgba(10,20,35,.15), rgba(10,20,35,.55)), url("${(window.HERO_IMAGES || {})['0210'] || ''}")`;
+  const box = $('prepList');
+  box.innerHTML = '';
+  for (const item of PREP_ITEMS) {
+    const rec = myRecord(item.id);
+    const card = document.createElement('article');
+    card.className = 'stop' + (rec.checked ? ' done' : '');
+    card.innerHTML = `
+      <div class="stopHead">
+        <input type="checkbox" ${rec.checked ? 'checked' : ''} aria-label="完成 ${escapeHtml(item.title)}">
+        <div><div class="stopTitle">${escapeHtml(item.title)}</div></div>
+      </div>`;
+    const checkbox = card.querySelector('input[type=checkbox]');
+    checkbox.onchange = async () => {
+      card.classList.toggle('done', checkbox.checked);
+      await saveRecord(item.id, { checked: checkbox.checked });
+    };
+    box.appendChild(card);
+  }
+  updateProgress();
+}
+
 function showAppendix() {
+  $('prep').hidden = true;
   $('appendix').hidden = false;
   $('dayHero').hidden = true;
   $('dayMeta').hidden = true;
@@ -210,6 +254,7 @@ function showAppendix() {
 }
 
 async function renderDay() {
+  $('prep').hidden = true;
   $('appendix').hidden = true;
   $('dayHero').hidden = false;
   $('dayMeta').hidden = false;
