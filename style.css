@@ -98,3 +98,4 @@ body.big-font main,body.big-font #topbar{zoom:1.18}
 .ferryTable th,.ferryTable td{border:1px solid var(--line);padding:8px 6px;text-align:center}
 .ferryTable th{background:#f0f8fb;color:var(--accent);font-size:14px}
 .ferryTable td:nth-child(odd){font-weight:700}
+[hidden]{display:none!important}
