@@ -210,8 +210,14 @@ function updateProgress() {
 
 const PREP_ITEMS = [
   { id: 'prep-passport', title: '護照' },
-  { id: 'prep-idp', title: '國際駕照' },
-  { id: 'prep-credit-card', title: '個人信用卡' },
+  { id: 'prep-eta', title: 'ETA 核准截圖存手機' },
+  { id: 'prep-idp', title: '國際駕照＋台灣駕照正本（開車的人）' },
+  { id: 'prep-credit-card', title: '感應式信用卡（確認海外交易有開通）' },
+  { id: 'prep-cash', title: '澳幣現金（全家共用）' },
+  { id: 'prep-network', title: '手機網路（eSIM 或漫遊開通）' },
+  { id: 'prep-adapter', title: '澳洲轉接頭（Type I 八字型）＋充電線' },
+  { id: 'prep-powerbank', title: '行動電源（放隨身行李，不要托運）' },
+  { id: 'prep-medicine', title: '個人藥品' },
 ];
 
 function showPrep() {
